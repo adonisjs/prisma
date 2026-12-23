@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  pg:
+    image: postgres:17
+    container_name: prisma-pg
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $PG_USER -d $PG_DATABASE']
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    env_file: ./.env
+    environment:
+      - POSTGRES_DB=$PG_DATABASE
+      - POSTGRES_USER=$PG_USER
+      - POSTGRES_PASSWORD=$PG_PASSWORD
+    ports:
+      - $PG_PORT:5432
+    expose:
+      - $PG_PORT
+
+  mysql:
+    image: mysql:8.4
+    container_name: prisma-mysql
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h localhost -u$MYSQL_USER -p$MYSQL_PASSWORD']
+      interval: 2s
+      timeout: 5s
+      retries: 20
+    env_file: ./.env
+    environment:
+      - MYSQL_DATABASE=$MYSQL_DATABASE
+      - MYSQL_USER=$MYSQL_USER
+      - MYSQL_PASSWORD=$MYSQL_PASSWORD
+      - MYSQL_ROOT_PASSWORD=$MYSQL_PASSWORD
+    ports:
+      - $MYSQL_PORT:3306
+    expose:
+      - $MYSQL_PORT
+
+  mariadb:
+    image: mariadb:10.11
+    container_name: prisma-mariadb
+    healthcheck:
+      test: ['CMD-SHELL', 'healthcheck.sh --connect --innodb_initialized']
+      interval: 2s
+      timeout: 5s
+      retries: 20
+    env_file: ./.env
+    environment:
+      - MARIADB_DATABASE=$MARIADB_DATABASE
+      - MARIADB_USER=$MARIADB_USER
+      - MARIADB_PASSWORD=$MARIADB_PASSWORD
+      - MARIADB_ROOT_PASSWORD=$MARIADB_PASSWORD
+    ports:
+      - $MARIADB_PORT:3306
+    expose:
+      - $MARIADB_PORT

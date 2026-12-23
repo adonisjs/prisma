@@ -1,0 +1,15 @@
+{{{
+  exports({ to: app.makePath('prisma.config.ts') })
+}}}
+import 'dotenv/config'
+import { defineConfig as ormConfig } from '{{ target.pkg }}/config'
+import { definePrismaConfig } from 'prisma/config'
+
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: './prisma/contract.prisma',
+    db: {
+      connection: process.env.DATABASE_URL!,
+    },
+  }),
+})

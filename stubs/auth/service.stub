@@ -1,0 +1,51 @@
+{{{
+  exports({ to: app.servicesPath('auth_service.ts') })
+}}}
+import { db } from '#prisma/db'
+{{#if guard === 'session'}}
+import { PrismaRememberMeTokensProvider } from '@adonisjs/prisma/auth'
+{{/if}}
+{{#if guard === 'access_tokens'}}
+import { PrismaAccessTokensProvider } from '@adonisjs/prisma/auth'
+{{/if}}
+{{#if guard === 'basic_auth'}}
+import hash from '@adonisjs/core/services/hash'
+{{/if}}
+
+export default class AuthService {
+{{#if guard === 'session'}}
+  rememberMeTokens = new PrismaRememberMeTokensProvider({
+    db,
+    tokens: (client) => {{ clientOrmPrefix }}.RememberMeToken,
+  })
+
+  findById(id: number) {
+    return {{ ormPrefix }}.User.where({ id }).first()
+  }
+{{/if}}
+{{#if guard === 'access_tokens'}}
+  accessTokens = new PrismaAccessTokensProvider({
+    db,
+    tokens: (client) => {{ clientOrmPrefix }}.AccessToken,
+  })
+
+  findById(id: number) {
+    return {{ ormPrefix }}.User.where({ id }).first()
+  }
+{{/if}}
+{{#if guard === 'basic_auth'}}
+  async verifyCredentials(email: string, password: string) {
+    const user = await {{ ormPrefix }}.User.where({ email }).first()
+    if (!user) {
+      await hash.make(password)
+      return null
+    }
+
+    if (!(await hash.verify(user.password, password))) {
+      return null
+    }
+
+    return user
+  }
+{{/if}}
+}

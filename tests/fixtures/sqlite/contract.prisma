@@ -1,0 +1,79 @@
+// use prisma-8
+
+capabilities {
+  +sqlite3_39
+  +sqliteDriver
+}
+
+model User {
+  id               Int               @id @default(autoincrement())
+  fullName         String?
+  email            String            @unique
+  password         String
+  rememberMeTokens RememberMeToken[]
+  accessTokens     AccessToken[]
+}
+
+model RememberMeToken {
+  id          Int      @id @default(autoincrement())
+  tokenableId Int
+  user        User     @relation(fields: [tokenableId], references: [id], onDelete: Cascade)
+  hash        String
+  createdAt   DateTime
+  updatedAt   DateTime
+  expiresAt   DateTime
+
+  @@index([tokenableId])
+}
+
+model AccessToken {
+  id          Int       @id @default(autoincrement())
+  tokenableId Int
+  user        User      @relation(fields: [tokenableId], references: [id], onDelete: Cascade)
+  type        String
+  name        String?
+  hash        String
+  abilities   String
+  createdAt   DateTime
+  updatedAt   DateTime
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+
+  @@index([tokenableId, type])
+}
+
+model Member {
+  uid     String   @id @onCreate(uuid(7))
+  login   String   @unique
+  digest  String
+  devices Device[]
+  keys    ApiKey[]
+}
+
+model Device {
+  id          String   @id @onCreate(uuid(7)) @map("code")
+  tokenableId String   @map("owner")
+  member      Member   @relation(fields: [tokenableId], references: [uid], onDelete: Cascade)
+  hash        String   @map("fingerprint")
+  createdAt   DateTime @map("issued")
+  updatedAt   DateTime @map("changed")
+  expiresAt   DateTime @map("deadline")
+
+  @@index([tokenableId])
+}
+
+model ApiKey {
+  id          String    @id @onCreate(uuid(7)) @map("code")
+  tokenableId String    @map("owner")
+  member      Member    @relation(fields: [tokenableId], references: [uid], onDelete: Cascade)
+  type        String    @map("category")
+  name        String?   @map("label")
+  hash        String    @map("fingerprint")
+  abilities   String    @map("permissions")
+  createdAt   DateTime  @map("issued")
+  updatedAt   DateTime  @map("changed")
+  lastUsedAt  DateTime? @map("seen")
+  expiresAt   DateTime? @map("deadline")
+
+  @@index([tokenableId, type])
+}

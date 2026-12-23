@@ -1,0 +1,4 @@
+build
+coverage
+tests/fixtures/**/contract.d.ts
+tests/fixtures/**/contract.json

@@ -1,0 +1,64 @@
+{{{
+  exports({ to: app.configPath('auth.ts') })
+}}}
+import { defineConfig } from '@adonisjs/auth'
+{{#if guard === 'session'}}
+import { sessionGuard } from '@adonisjs/auth/session'
+import { sessionUserProvider } from '@adonisjs/prisma/auth'
+{{/if}}
+{{#if guard === 'access_tokens'}}
+import { tokensGuard } from '@adonisjs/auth/access_tokens'
+import { tokensUserProvider } from '@adonisjs/prisma/auth'
+{{/if}}
+{{#if guard === 'basic_auth'}}
+import { basicAuthGuard } from '@adonisjs/auth/basic_auth'
+import { basicAuthUserProvider } from '@adonisjs/prisma/auth'
+{{/if}}
+import type { InferAuthenticators, InferAuthEvents, Authenticators } from '@adonisjs/auth/types'
+
+const authConfig = defineConfig({
+{{#if guard === 'session'}}
+  default: 'web',
+  guards: {
+    web: sessionGuard({
+      useRememberMeTokens: true,
+      provider: sessionUserProvider({
+        service: () => import('#services/auth_service'),
+      }),
+    }),
+  },
+{{/if}}
+{{#if guard === 'access_tokens'}}
+  default: 'api',
+  guards: {
+    api: tokensGuard({
+      provider: tokensUserProvider({
+        service: () => import('#services/auth_service'),
+      }),
+    }),
+  },
+{{/if}}
+{{#if guard === 'basic_auth'}}
+  default: 'basicAuth',
+  guards: {
+    basicAuth: basicAuthGuard({
+      provider: basicAuthUserProvider({
+        service: () => import('#services/auth_service'),
+      }),
+    }),
+  },
+{{/if}}
+})
+
+export default authConfig
+
+/**
+ * Inferring types from the configured auth
+ * guards.
+ */
+declare module '@adonisjs/auth/types' {
+  export interface Authenticators extends InferAuthenticators<typeof authConfig> {}
+}
+declare module '@adonisjs/core/types' {
+  interface EventsList extends InferAuthEvents<Authenticators> {}
+}

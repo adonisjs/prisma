@@ -1,0 +1,10 @@
+{{{
+  exports({ to: app.makePath('prisma/contract.prisma') })
+}}}
+// use prisma-8
+
+capabilities {
+{{#each target.capabilities as capability}}
+  {{ capability }}
+{{/each}}
+}
