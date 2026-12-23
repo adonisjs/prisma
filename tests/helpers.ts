@@ -51,6 +51,42 @@ const silentLog = {
   error() {},
 }
 
+/**
+ * `@prisma/orm-target-mysql@8.0.1-ea.0` (shared by MySQL and MariaDB) omits the
+ * built-in `uuidv7` runtime generator that Postgres and SQLite register. Supply
+ * it via a runtime extension only when the adapter rejects the contract for
+ * missing `uuidv7`, so this remains a no-op once Prisma fixes the adapter.
+ */
+function createMysqlClientWithUuidv7<Client>(
+  create: (extensions?: any[]) => Client,
+  targetId: 'mysql' | 'mariadb'
+): Client {
+  try {
+    return create()
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("mutation default generator 'uuidv7'")) {
+      return create([
+        {
+          kind: 'extension',
+          id: 'adonisjs-test-uuidv7',
+          familyId: 'sql',
+          targetId,
+          codecs: () => [],
+          mutationDefaultGenerators: () => [
+            {
+              id: 'uuidv7',
+              stability: 'field',
+              generate: () => randomUUID(),
+            },
+          ],
+          create: () => ({ familyId: 'sql', targetId }),
+        },
+      ])
+    }
+    throw error
+  }
+}
+
 export type TestUser = {
   id: number
   fullName: string | null
@@ -412,11 +448,16 @@ export async function createDatabase(): Promise<TestDatabase> {
   if (dialect === 'mysql') {
     const { MYSQL_USER, MYSQL_PASSWORD, MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE } = process.env
     const url = `mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@${MYSQL_HOST}:${MYSQL_PORT}/${MYSQL_DATABASE}`
-    const client = mysql({
-      contract: mysqlContractFromJson<MysqlContract>(mysqlJson),
-      url,
-      log: silentLog,
-    })
+    const client = createMysqlClientWithUuidv7(
+      (extensions) =>
+        mysql({
+          contract: mysqlContractFromJson<MysqlContract>(mysqlJson),
+          url,
+          log: silentLog,
+          extensions,
+        }),
+      'mysql'
+    )
 
     await createMysqlLikeTables(client)
 
@@ -448,11 +489,16 @@ export async function createDatabase(): Promise<TestDatabase> {
     const { MARIADB_USER, MARIADB_PASSWORD, MARIADB_HOST, MARIADB_PORT, MARIADB_DATABASE } =
       process.env
     const url = `mysql://${MARIADB_USER}:${MARIADB_PASSWORD}@${MARIADB_HOST}:${MARIADB_PORT}/${MARIADB_DATABASE}`
-    const client = mariadb({
-      contract: mariadbContractFromJson<MariadbContract>(mariadbJson),
-      url,
-      log: silentLog,
-    })
+    const client = createMysqlClientWithUuidv7(
+      (extensions) =>
+        mariadb({
+          contract: mariadbContractFromJson<MariadbContract>(mariadbJson),
+          url,
+          log: silentLog,
+          extensions,
+        }),
+      'mariadb'
+    )
 
     await createMysqlLikeTables(client)
 
