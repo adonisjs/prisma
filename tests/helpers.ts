@@ -447,7 +447,7 @@ export async function createDatabase(): Promise<TestDatabase> {
 
   if (dialect === 'mysql') {
     const { MYSQL_USER, MYSQL_PASSWORD, MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE } = process.env
-    const url = `mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@${MYSQL_HOST}:${MYSQL_PORT}/${MYSQL_DATABASE}`
+    const url = `mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@${MYSQL_HOST}:${MYSQL_PORT}/${MYSQL_DATABASE}?allowPublicKeyRetrieval=true`
     const client = createMysqlClientWithUuidv7(
       (extensions) =>
         mysql({
