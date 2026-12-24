@@ -20,12 +20,20 @@
       "model": "Member",
       "namespace": "unbound"
     },
+    "RateLimit": {
+      "model": "RateLimit",
+      "namespace": "unbound"
+    },
     "RememberMeToken": {
       "model": "RememberMeToken",
       "namespace": "unbound"
     },
     "User": {
       "model": "User",
+      "namespace": "unbound"
+    },
+    "throttle_buckets": {
+      "model": "CustomRateLimit",
       "namespace": "unbound"
     }
   },
@@ -111,8 +119,12 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": ["tokenableId"],
-                  "targetFields": ["id"]
+                  "localFields": [
+                    "tokenableId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
                 },
                 "to": {
                   "model": "User",
@@ -235,8 +247,12 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": ["tokenableId"],
-                  "targetFields": ["uid"]
+                  "localFields": [
+                    "tokenableId"
+                  ],
+                  "targetFields": [
+                    "uid"
+                  ]
                 },
                 "to": {
                   "model": "Member",
@@ -279,6 +295,47 @@
               },
               "namespaceId": "unbound",
               "table": "ApiKey"
+            }
+          },
+          "CustomRateLimit": {
+            "fields": {
+              "expire": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sqlite/bigint@1",
+                  "kind": "scalar"
+                }
+              },
+              "key": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "points": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "expire": {
+                  "column": "expires_at"
+                },
+                "key": {
+                  "column": "bucket_key"
+                },
+                "points": {
+                  "column": "hits"
+                }
+              },
+              "namespaceId": "unbound",
+              "table": "throttle_buckets"
             }
           },
           "Device": {
@@ -331,8 +388,12 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": ["tokenableId"],
-                  "targetFields": ["uid"]
+                  "localFields": [
+                    "tokenableId"
+                  ],
+                  "targetFields": [
+                    "uid"
+                  ]
                 },
                 "to": {
                   "model": "Member",
@@ -393,8 +454,12 @@
               "devices": {
                 "cardinality": "1:N",
                 "on": {
-                  "localFields": ["uid"],
-                  "targetFields": ["tokenableId"]
+                  "localFields": [
+                    "uid"
+                  ],
+                  "targetFields": [
+                    "tokenableId"
+                  ]
                 },
                 "to": {
                   "model": "Device",
@@ -404,8 +469,12 @@
               "keys": {
                 "cardinality": "1:N",
                 "on": {
-                  "localFields": ["uid"],
-                  "targetFields": ["tokenableId"]
+                  "localFields": [
+                    "uid"
+                  ],
+                  "targetFields": [
+                    "tokenableId"
+                  ]
                 },
                 "to": {
                   "model": "ApiKey",
@@ -427,6 +496,47 @@
               },
               "namespaceId": "unbound",
               "table": "Member"
+            }
+          },
+          "RateLimit": {
+            "fields": {
+              "expire": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sqlite/bigint@1",
+                  "kind": "scalar"
+                }
+              },
+              "key": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "points": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "expire": {
+                  "column": "expire"
+                },
+                "key": {
+                  "column": "key"
+                },
+                "points": {
+                  "column": "points"
+                }
+              },
+              "namespaceId": "unbound",
+              "table": "RateLimit"
             }
           },
           "RememberMeToken": {
@@ -479,8 +589,12 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": ["tokenableId"],
-                  "targetFields": ["id"]
+                  "localFields": [
+                    "tokenableId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
                 },
                 "to": {
                   "model": "User",
@@ -548,8 +662,12 @@
               "accessTokens": {
                 "cardinality": "1:N",
                 "on": {
-                  "localFields": ["id"],
-                  "targetFields": ["tokenableId"]
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "tokenableId"
+                  ]
                 },
                 "to": {
                   "model": "AccessToken",
@@ -559,8 +677,12 @@
               "rememberMeTokens": {
                 "cardinality": "1:N",
                 "on": {
-                  "localFields": ["id"],
-                  "targetFields": ["tokenableId"]
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "tokenableId"
+                  ]
                 },
                 "to": {
                   "model": "RememberMeToken",
@@ -660,12 +782,16 @@
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": ["tokenableId"],
+                    "columns": [
+                      "tokenableId"
+                    ],
                     "namespaceId": "unbound",
                     "tableName": "AccessToken"
                   },
                   "target": {
-                    "columns": ["id"],
+                    "columns": [
+                      "id"
+                    ],
                     "namespaceId": "unbound",
                     "tableName": "User"
                   }
@@ -673,20 +799,27 @@
               ],
               "indexes": [
                 {
-                  "columns": ["tokenableId"],
+                  "columns": [
+                    "tokenableId"
+                  ],
                   "name": "AccessToken_tokenableId_idx_7e28c1c3",
                   "prefix": "AccessToken_tokenableId_idx",
                   "unique": false
                 },
                 {
-                  "columns": ["tokenableId", "type"],
+                  "columns": [
+                    "tokenableId",
+                    "type"
+                  ],
                   "name": "AccessToken_tokenableId_type_idx_081d4151",
                   "prefix": "AccessToken_tokenableId_type_idx",
                   "unique": false
                 }
               ],
               "primaryKey": {
-                "columns": ["id"]
+                "columns": [
+                  "id"
+                ]
               },
               "uniques": []
             },
@@ -750,12 +883,16 @@
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": ["owner"],
+                    "columns": [
+                      "owner"
+                    ],
                     "namespaceId": "unbound",
                     "tableName": "ApiKey"
                   },
                   "target": {
-                    "columns": ["uid"],
+                    "columns": [
+                      "uid"
+                    ],
                     "namespaceId": "unbound",
                     "tableName": "Member"
                   }
@@ -763,20 +900,27 @@
               ],
               "indexes": [
                 {
-                  "columns": ["owner", "category"],
+                  "columns": [
+                    "owner",
+                    "category"
+                  ],
                   "name": "ApiKey_owner_category_idx_15d0e77c",
                   "prefix": "ApiKey_owner_category_idx",
                   "unique": false
                 },
                 {
-                  "columns": ["owner"],
+                  "columns": [
+                    "owner"
+                  ],
                   "name": "ApiKey_owner_idx_01158e2c",
                   "prefix": "ApiKey_owner_idx",
                   "unique": false
                 }
               ],
               "primaryKey": {
-                "columns": ["code"]
+                "columns": [
+                  "code"
+                ]
               },
               "uniques": []
             },
@@ -820,12 +964,16 @@
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": ["owner"],
+                    "columns": [
+                      "owner"
+                    ],
                     "namespaceId": "unbound",
                     "tableName": "Device"
                   },
                   "target": {
-                    "columns": ["uid"],
+                    "columns": [
+                      "uid"
+                    ],
                     "namespaceId": "unbound",
                     "tableName": "Member"
                   }
@@ -833,14 +981,18 @@
               ],
               "indexes": [
                 {
-                  "columns": ["owner"],
+                  "columns": [
+                    "owner"
+                  ],
                   "name": "Device_owner_idx_01158e2c",
                   "prefix": "Device_owner_idx",
                   "unique": false
                 }
               ],
               "primaryKey": {
-                "columns": ["code"]
+                "columns": [
+                  "code"
+                ]
               },
               "uniques": []
             },
@@ -865,13 +1017,48 @@
               "foreignKeys": [],
               "indexes": [],
               "primaryKey": {
-                "columns": ["uid"]
+                "columns": [
+                  "uid"
+                ]
               },
               "uniques": [
                 {
-                  "columns": ["login"]
+                  "columns": [
+                    "login"
+                  ]
                 }
               ]
+            },
+            "RateLimit": {
+              "columns": {
+                "expire": {
+                  "codecId": "sqlite/bigint@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": true
+                },
+                "key": {
+                  "codecId": "sqlite/text@1",
+                  "dataType": "sqlite/text",
+                  "nullable": false
+                },
+                "points": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "default": {
+                    "kind": "literal",
+                    "value": "0"
+                  },
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "key"
+                ]
+              },
+              "uniques": []
             },
             "RememberMeToken": {
               "columns": {
@@ -917,12 +1104,16 @@
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": ["tokenableId"],
+                    "columns": [
+                      "tokenableId"
+                    ],
                     "namespaceId": "unbound",
                     "tableName": "RememberMeToken"
                   },
                   "target": {
-                    "columns": ["id"],
+                    "columns": [
+                      "id"
+                    ],
                     "namespaceId": "unbound",
                     "tableName": "User"
                   }
@@ -930,14 +1121,18 @@
               ],
               "indexes": [
                 {
-                  "columns": ["tokenableId"],
+                  "columns": [
+                    "tokenableId"
+                  ],
                   "name": "RememberMeToken_tokenableId_idx_7e28c1c3",
                   "prefix": "RememberMeToken_tokenableId_idx",
                   "unique": false
                 }
               ],
               "primaryKey": {
-                "columns": ["id"]
+                "columns": [
+                  "id"
+                ]
               },
               "uniques": []
             },
@@ -971,20 +1166,55 @@
               "foreignKeys": [],
               "indexes": [],
               "primaryKey": {
-                "columns": ["id"]
+                "columns": [
+                  "id"
+                ]
               },
               "uniques": [
                 {
-                  "columns": ["email"]
+                  "columns": [
+                    "email"
+                  ]
                 }
               ]
+            },
+            "throttle_buckets": {
+              "columns": {
+                "bucket_key": {
+                  "codecId": "sqlite/text@1",
+                  "dataType": "sqlite/text",
+                  "nullable": false
+                },
+                "expires_at": {
+                  "codecId": "sqlite/bigint@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": true
+                },
+                "hits": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "default": {
+                    "kind": "literal",
+                    "value": "0"
+                  },
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "bucket_key"
+                ]
+              },
+              "uniques": []
             }
           }
         },
         "id": "unbound"
       }
     },
-    "storageHash": "b66ca57f8cee74606565ff3b4ca41e7296b24e4d1dc28bb7bddfbfb038b8d0d7"
+    "storageHash": "9d44888e5ce6eed3cf44bce1f82af334de3a9e58701c7e5df9eace55868edcb5"
   },
   "execution": {
     "executionHash": "3ca816ac2cb7c44c0d0fdf0d71986d9d477bd3b072131826c754fda2927b3827",

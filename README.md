@@ -6,7 +6,7 @@
 
 ## Introduction
 
-Official Prisma 8 integration for AdonisJS. Use Prisma ORM directly for queries and migrations, and use `@adonisjs/prisma` to connect Prisma with AdonisJS packages such as `@adonisjs/auth`.
+Official Prisma 8 integration for AdonisJS. Use Prisma ORM directly for queries and migrations, and use `@adonisjs/prisma` to connect Prisma with AdonisJS packages such as `@adonisjs/auth` and `@adonisjs/limiter`.
 
 Supports Prisma 8 SQL targets: PostgreSQL (`@prisma/orm-postgres`), SQLite (`@prisma/orm-sqlite`), MySQL (`@prisma/orm-mysql`), and MariaDB (`@prisma/orm-mariadb`).
 
@@ -43,10 +43,7 @@ All Prisma queries, password checks, and token providers live in your applicatio
 ```ts
 import { db } from '#prisma/db'
 import hash from '@adonisjs/core/services/hash'
-import {
-  PrismaAccessTokensProvider,
-  PrismaRememberMeTokensProvider,
-} from '@adonisjs/prisma/auth'
+import { PrismaAccessTokensProvider, PrismaRememberMeTokensProvider } from '@adonisjs/prisma/auth'
 
 export default class AuthService {
   rememberMeTokens = new PrismaRememberMeTokensProvider({
@@ -123,6 +120,35 @@ export default defineConfig({
 - For multiple token tables on the same service, pass `tokens: (service) => service.personalTokens` to `tokensUserProvider` or `sessionUserProvider`.
 - For non-`id` primary keys (e.g. `uid`), set `identifierKey = 'uid' as const` (or define `getId(user)`) on the service and pass `identifierKey: 'uid'` to the token provider. Token IDs decoded from cookies and headers are parsed automatically using the primary key codec in `db.contract`.
 
+## Limiter integration
+
+Run the setup command to wire `@adonisjs/limiter` with Prisma:
+
+```sh
+node ace prisma:setup limiter
+```
+
+This scaffolds `config/limiter.ts` and `start/limiter.ts`, registers `@adonisjs/limiter/limiter_provider`, sets `LIMITER_STORE=database` in `.env` and `start/env.ts`, and adds `model RateLimit` to your Prisma contract:
+
+```ts
+import env from '#start/env'
+import { defineConfig, stores } from '@adonisjs/limiter'
+import { prismaStore } from '@adonisjs/prisma/limiter'
+
+const limiterConfig = defineConfig({
+  default: env.get('LIMITER_STORE'),
+  stores: {
+    database: prismaStore({
+      db: () => import('#prisma/db'),
+      model: (db) => db.orm.public.RateLimit,
+    }),
+    memory: stores.memory({}),
+  },
+})
+```
+
+`PrismaLimiterStore` uses atomic SQL upserts across PostgreSQL, SQLite, MySQL, and MariaDB, and respects `@map`, `@@map`, and PostgreSQL namespaces from your Prisma contract.
+
 ## Tests
 
 SQLite tests run with zero external services:
@@ -143,12 +169,9 @@ npm test
 AdonisJS Prisma is open-sourced software licensed under the [MIT license](LICENSE.md).
 
 [gh-workflow-image]: https://img.shields.io/github/actions/workflow/status/adonisjs/prisma/checks.yml?style=for-the-badge
-[gh-workflow-url]: https://github.com/adonisjs/prisma/actions/workflows/checks.yml "Github action"
-
+[gh-workflow-url]: https://github.com/adonisjs/prisma/actions/workflows/checks.yml 'Github action'
 [npm-image]: https://img.shields.io/npm/v/@adonisjs/prisma/latest.svg?style=for-the-badge&logo=npm
-[npm-url]: https://www.npmjs.com/package/@adonisjs/prisma/v/latest "npm"
-
+[npm-url]: https://www.npmjs.com/package/@adonisjs/prisma/v/latest 'npm'
 [typescript-image]: https://img.shields.io/badge/Typescript-294E80.svg?style=for-the-badge&logo=typescript
-
 [license-url]: LICENSE.md
 [license-image]: https://img.shields.io/github/license/adonisjs/prisma?style=for-the-badge

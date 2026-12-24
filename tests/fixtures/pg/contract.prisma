@@ -42,6 +42,12 @@ model AccessToken {
   @@index([tokenableId, type])
 }
 
+model RateLimit {
+  key    String  @id
+  points Int     @default(0)
+  expire BigInt?
+}
+
 namespace identity {
   model Member {
     uid     String   @id @onCreate(uuid(7))
@@ -77,5 +83,13 @@ namespace identity {
     expiresAt   DateTime? @map("deadline")
 
     @@index([tokenableId, type])
+  }
+
+  model CustomRateLimit {
+    key    String  @id @map("bucket_key")
+    points Int     @default(0) @map("hits")
+    expire BigInt? @map("expires_at")
+
+    @@map("throttle_buckets")
   }
 }

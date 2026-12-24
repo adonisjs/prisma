@@ -12,13 +12,9 @@ import { RememberMeToken } from '@adonisjs/auth/session'
 import type { Secret } from '@adonisjs/core/helpers'
 
 import debug from '../../../src/debug.ts'
+import { resolveDbClient } from '../../../src/helpers.ts'
 import type { PrimaryKey, PrismaClientLike, PrismaQueryClientLike } from '../../../src/types.ts'
-import {
-  extractUserId,
-  parseIdentifierByCodec,
-  resolveCollectionPkCodec,
-  resolveDbClient,
-} from '../helpers.ts'
+import { extractUserId, parseIdentifierByCodec, resolveCollectionPkCodec } from '../helpers.ts'
 import type {
   PrismaRememberMeTokensProviderContract,
   PrismaRememberMeTokensProviderOptions,

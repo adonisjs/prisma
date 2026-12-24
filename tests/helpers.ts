@@ -40,8 +40,9 @@ import { contractFromJson as mariadbContractFromJson } from '@prisma/orm-mariadb
 import type { Contract as MariadbContract } from './fixtures/mariadb/contract.d.ts'
 import mariadbJson from './fixtures/mariadb/contract.json' with { type: 'json' }
 
-import type { PrismaClientLike, PrismaQueryClientLike } from '../src/types.ts'
+import type { PrismaQueryClientLike, PrismaSqlClientLike } from '../src/types.ts'
 import type { AccessTokenCollection, RememberMeTokenCollection } from '../modules/auth/types.ts'
+import type { RateLimitCollection } from '../modules/limiter/types.ts'
 
 configDotenv()
 
@@ -102,7 +103,7 @@ export type TestMember = {
 
 export type TestDatabase = {
   dialect: 'sqlite' | 'pg' | 'mysql' | 'mariadb'
-  db: PrismaClientLike<any>
+  db: PrismaSqlClientLike<any>
   users: {
     create(data: Omit<TestUser, 'id'>): Promise<TestUser>
     where(filter: Partial<TestUser>): {
@@ -124,6 +125,8 @@ export type TestDatabase = {
   accessTokens: (client: PrismaQueryClientLike<any>) => AccessTokenCollection<number, number>
   devices: (client: PrismaQueryClientLike<any>) => RememberMeTokenCollection<string, string>
   apiKeys: (client: PrismaQueryClientLike<any>) => AccessTokenCollection<string, string>
+  rateLimits: RateLimitCollection
+  customRateLimits: RateLimitCollection
 }
 
 export function getHasher() {
@@ -240,6 +243,16 @@ async function createSqliteTables(client: ReturnType<typeof sqlite<SqliteContrac
       "seen" TEXT,
       "deadline" TEXT
     )`,
+    `CREATE TABLE "RateLimit" (
+      "key" TEXT NOT NULL PRIMARY KEY,
+      "points" INTEGER NOT NULL DEFAULT 0,
+      "expire" INTEGER
+    )`,
+    `CREATE TABLE "throttle_buckets" (
+      "bucket_key" TEXT NOT NULL PRIMARY KEY,
+      "hits" INTEGER NOT NULL DEFAULT 0,
+      "expires_at" INTEGER
+    )`,
   ]
 
   for (const sql of statements) {
@@ -255,8 +268,8 @@ async function createSqliteTables(client: ReturnType<typeof sqlite<SqliteContrac
 async function createPgTables(client: ReturnType<typeof postgres<PgContract>>) {
   const statements = [
     `CREATE SCHEMA IF NOT EXISTS "identity"`,
-    `DROP TABLE IF EXISTS "public"."AccessToken", "public"."RememberMeToken", "public"."User" CASCADE`,
-    `DROP TABLE IF EXISTS "identity"."ApiKey", "identity"."Device", "identity"."Member" CASCADE`,
+    `DROP TABLE IF EXISTS "public"."AccessToken", "public"."RememberMeToken", "public"."User", "public"."RateLimit" CASCADE`,
+    `DROP TABLE IF EXISTS "identity"."ApiKey", "identity"."Device", "identity"."Member", "identity"."throttle_buckets" CASCADE`,
     `CREATE TABLE "public"."User" (
       "id" SERIAL PRIMARY KEY,
       "fullName" TEXT,
@@ -308,6 +321,16 @@ async function createPgTables(client: ReturnType<typeof postgres<PgContract>>) {
       "seen" TIMESTAMPTZ(3),
       "deadline" TIMESTAMPTZ(3)
     )`,
+    `CREATE TABLE "public"."RateLimit" (
+      "key" TEXT PRIMARY KEY,
+      "points" INTEGER NOT NULL DEFAULT 0,
+      "expire" BIGINT
+    )`,
+    `CREATE TABLE "identity"."throttle_buckets" (
+      "bucket_key" TEXT PRIMARY KEY,
+      "hits" INTEGER NOT NULL DEFAULT 0,
+      "expires_at" BIGINT
+    )`,
   ]
 
   for (const sql of statements) {
@@ -325,7 +348,7 @@ async function createMysqlLikeTables(
 ) {
   const statements = [
     `SET FOREIGN_KEY_CHECKS = 0`,
-    `DROP TABLE IF EXISTS \`AccessToken\`, \`RememberMeToken\`, \`User\`, \`ApiKey\`, \`Device\`, \`Member\``,
+    `DROP TABLE IF EXISTS \`AccessToken\`, \`RememberMeToken\`, \`User\`, \`ApiKey\`, \`Device\`, \`Member\`, \`RateLimit\`, \`throttle_buckets\``,
     `SET FOREIGN_KEY_CHECKS = 1`,
     `CREATE TABLE \`User\` (
       \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -382,6 +405,16 @@ async function createMysqlLikeTables(
       \`deadline\` DATETIME(3) NULL,
       CONSTRAINT \`ApiKey_owner_fkey\` FOREIGN KEY (\`owner\`) REFERENCES \`Member\`(\`uid\`) ON DELETE CASCADE
     )`,
+    `CREATE TABLE \`RateLimit\` (
+      \`key\` VARCHAR(191) NOT NULL PRIMARY KEY,
+      \`points\` INT NOT NULL DEFAULT 0,
+      \`expire\` BIGINT NULL
+    )`,
+    `CREATE TABLE \`throttle_buckets\` (
+      \`bucket_key\` VARCHAR(191) NOT NULL PRIMARY KEY,
+      \`hits\` INT NOT NULL DEFAULT 0,
+      \`expires_at\` BIGINT NULL
+    )`,
   ]
 
   for (const sql of statements) {
@@ -420,13 +453,13 @@ export async function createDatabase(): Promise<TestDatabase> {
     test.cleanup(async () => {
       await client.execute(
         client.raw
-          .sql`DROP TABLE IF EXISTS "public"."AccessToken", "public"."RememberMeToken", "public"."User" CASCADE`
+          .sql`DROP TABLE IF EXISTS "public"."AccessToken", "public"."RememberMeToken", "public"."User", "public"."RateLimit" CASCADE`
           .affectedCount()
           .build()
       )
       await client.execute(
         client.raw
-          .sql`DROP TABLE IF EXISTS "identity"."ApiKey", "identity"."Device", "identity"."Member" CASCADE`
+          .sql`DROP TABLE IF EXISTS "identity"."ApiKey", "identity"."Device", "identity"."Member", "identity"."throttle_buckets" CASCADE`
           .affectedCount()
           .build()
       )
@@ -442,6 +475,8 @@ export async function createDatabase(): Promise<TestDatabase> {
       accessTokens: (c) => c.orm.public.AccessToken,
       devices: (c) => c.orm.identity.Device,
       apiKeys: (c) => c.orm.identity.ApiKey,
+      rateLimits: client.orm.public.RateLimit,
+      customRateLimits: client.orm.identity.CustomRateLimit,
     }
   }
 
@@ -465,7 +500,7 @@ export async function createDatabase(): Promise<TestDatabase> {
       await client.execute(client.raw.sql`SET FOREIGN_KEY_CHECKS = 0`.affectedCount().build())
       await client.execute(
         client.raw
-          .sql`DROP TABLE IF EXISTS \`AccessToken\`, \`RememberMeToken\`, \`User\`, \`ApiKey\`, \`Device\`, \`Member\``
+          .sql`DROP TABLE IF EXISTS \`AccessToken\`, \`RememberMeToken\`, \`User\`, \`ApiKey\`, \`Device\`, \`Member\`, \`RateLimit\`, \`throttle_buckets\``
           .affectedCount()
           .build()
       )
@@ -482,6 +517,8 @@ export async function createDatabase(): Promise<TestDatabase> {
       accessTokens: (c) => c.orm.AccessToken,
       devices: (c) => c.orm.Device,
       apiKeys: (c) => c.orm.ApiKey,
+      rateLimits: client.orm.RateLimit,
+      customRateLimits: client.orm.CustomRateLimit,
     }
   }
 
@@ -506,7 +543,7 @@ export async function createDatabase(): Promise<TestDatabase> {
       await client.execute(client.raw.sql`SET FOREIGN_KEY_CHECKS = 0`.affectedCount().build())
       await client.execute(
         client.raw
-          .sql`DROP TABLE IF EXISTS \`AccessToken\`, \`RememberMeToken\`, \`User\`, \`ApiKey\`, \`Device\`, \`Member\``
+          .sql`DROP TABLE IF EXISTS \`AccessToken\`, \`RememberMeToken\`, \`User\`, \`ApiKey\`, \`Device\`, \`Member\`, \`RateLimit\`, \`throttle_buckets\``
           .affectedCount()
           .build()
       )
@@ -523,6 +560,8 @@ export async function createDatabase(): Promise<TestDatabase> {
       accessTokens: (c) => c.orm.AccessToken,
       devices: (c) => c.orm.Device,
       apiKeys: (c) => c.orm.ApiKey,
+      rateLimits: client.orm.RateLimit,
+      customRateLimits: client.orm.CustomRateLimit,
     }
   }
 
@@ -551,5 +590,7 @@ export async function createDatabase(): Promise<TestDatabase> {
     accessTokens: (c) => c.orm.AccessToken,
     devices: (c) => c.orm.Device,
     apiKeys: (c) => c.orm.ApiKey,
+    rateLimits: client.orm.RateLimit,
+    customRateLimits: client.orm.CustomRateLimit,
   }
 }
