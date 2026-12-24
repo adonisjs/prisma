@@ -18,6 +18,13 @@ const RATE_LIMIT_MODEL: PrismaModelDefinition = {
   points Int     @default(0)
   expire BigInt?
 }`,
+  tsDefinition: `const RateLimit = model('RateLimit', {
+  fields: {
+    key: field.column(type.String()).id(),
+    points: field.column(type.Int()).default(0),
+    expire: field.column(type.BigInt()).optional(),
+  },
+})`,
 }
 
 /**

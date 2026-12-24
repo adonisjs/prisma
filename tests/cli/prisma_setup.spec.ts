@@ -254,6 +254,9 @@ export default { orm: ormConfig({ contract: './prisma/contract.ts' }) }
     command.assertLog(
       '[ blue(info) ] Detected TypeScript contract at "prisma/contract.ts". Add these models to your contract:'
     )
+    assert.isTrue(
+      command.logger.getLogs().some((entry) => entry.message.includes(`const AccessToken = model(`))
+    )
   })
 
   test('setup limiter integration for postgres', async ({ assert, fs }) => {

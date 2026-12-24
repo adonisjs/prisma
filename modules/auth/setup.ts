@@ -21,6 +21,14 @@ const USER_MODEL: PrismaModelDefinition = {
   email    String  @unique
   password String
 }`,
+  tsDefinition: `const User = model('User', {
+  fields: {
+    id: field.column(type.Int()).id().default(autoincrement()),
+    fullName: field.column(type.String()).optional(),
+    email: field.column(type.String()).unique(),
+    password: field.column(type.String()),
+  },
+})`,
 }
 
 const REMEMBER_ME_TOKEN_MODEL: PrismaModelDefinition = {
@@ -36,6 +44,21 @@ const REMEMBER_ME_TOKEN_MODEL: PrismaModelDefinition = {
 
   @@index([tokenableId])
 }`,
+  tsDefinition: `const RememberMeToken = model('RememberMeToken', {
+  fields: {
+    id: field.column(type.Int()).id().default(autoincrement()),
+    tokenableId: field.column(type.Int()),
+    hash: field.column(type.String()),
+    createdAt: field.column(type.DateTime()),
+    updatedAt: field.column(type.DateTime()),
+    expiresAt: field.column(type.DateTime()),
+  },
+  relations: {
+    user: rel.belongsTo(User, { from: 'tokenableId', to: 'id' }).sql({
+      fk: { onDelete: 'cascade' },
+    }),
+  },
+})`,
 }
 
 const ACCESS_TOKEN_MODEL: PrismaModelDefinition = {
@@ -55,6 +78,27 @@ const ACCESS_TOKEN_MODEL: PrismaModelDefinition = {
 
   @@index([tokenableId, type])
 }`,
+  tsDefinition: `const AccessToken = model('AccessToken', {
+  fields: {
+    id: field.column(type.Int()).id().default(autoincrement()),
+    tokenableId: field.column(type.Int()),
+    type: field.column(type.String()),
+    name: field.column(type.String()).optional(),
+    hash: field.column(type.String()),
+    abilities: field.column(type.String()),
+    createdAt: field.column(type.DateTime()),
+    updatedAt: field.column(type.DateTime()),
+    lastUsedAt: field.column(type.DateTime()).optional(),
+    expiresAt: field.column(type.DateTime()).optional(),
+  },
+  relations: {
+    user: rel.belongsTo(User, { from: 'tokenableId', to: 'id' }).sql({
+      fk: { onDelete: 'cascade' },
+    }),
+  },
+}).sql(({ cols, constraints }) => ({
+  indexes: [constraints.index([cols.tokenableId, cols.type])],
+}))`,
 }
 
 /**
