@@ -7,6 +7,10 @@
  * file that was distributed with this source code.
  */
 
+import type { BaseCommand } from '@adonisjs/core/ace'
+import type { Codemods } from '@adonisjs/core/ace/codemods'
+import type { ApplicationService } from '@adonisjs/core/types'
+
 /**
  * Supported primary key types across Prisma SQL targets
  */
@@ -16,6 +20,46 @@ export type PrimaryKey = string | number | bigint
  * Supported Prisma 8 SQL target identifiers
  */
 export type PrismaSqlTarget = 'postgres' | 'sqlite' | 'mysql' | 'mariadb'
+
+/**
+ * Supported auth guard identifiers for `prisma:setup auth`
+ */
+export type AuthGuardName = 'session' | 'access_tokens' | 'basic_auth'
+
+/**
+ * Prisma target package and capability configuration used by setup scripts
+ */
+export type PrismaTargetConfig = {
+  readonly id: PrismaSqlTarget
+  readonly pkg: string
+  readonly capabilities: readonly string[]
+}
+
+/**
+ * PSL model definition synced into a project's Prisma contract file
+ */
+export type PrismaModelDefinition = {
+  readonly name: string
+  readonly definition: string
+}
+
+/**
+ * Detected Prisma project settings parsed from `prisma.config.ts`
+ */
+export type PrismaProjectInfo = {
+  readonly target: PrismaTargetConfig
+  readonly ormPrefix: string
+  readonly contractRelativePath: string
+}
+
+/**
+ * Context passed to programmatic module setup scripts
+ */
+export type PrismaSetupContext = {
+  readonly app: ApplicationService
+  readonly codemods: Codemods
+  readonly logger: BaseCommand['logger']
+}
 
 /**
  * Minimal structural representation of a Prisma 8 contract used to
