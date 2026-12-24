@@ -73,7 +73,7 @@ export class PrismaProject {
         `Detected TypeScript contract at "${contractRelativePath}". Add these models to your contract:`
       )
       for (const model of models) {
-        this.#logger.log(model.definition)
+        this.#logger.log(model.tsDefinition ?? model.definition)
       }
       return
     }

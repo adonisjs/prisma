@@ -41,6 +41,7 @@ export type PrismaTargetConfig = {
 export type PrismaModelDefinition = {
   readonly name: string
   readonly definition: string
+  readonly tsDefinition?: string
 }
 
 /**

@@ -36,6 +36,114 @@ node ace prisma:setup auth --guard=session
 
 Supported guards: `session`, `access_tokens`, `basic_auth`.
 
+### Schema (`contract.prisma` or `contract.ts`)
+
+**PSL (`prisma/contract.prisma`)**:
+
+```prisma
+model User {
+  id       Int     @id @default(autoincrement())
+  fullName String?
+  email    String  @unique
+  password String
+}
+
+model RememberMeToken {
+  id          Int      @id @default(autoincrement())
+  tokenableId Int
+  user        User     @relation(fields: [tokenableId], references: [id], onDelete: Cascade)
+  hash        String
+  createdAt   DateTime
+  updatedAt   DateTime
+  expiresAt   DateTime
+
+  @@index([tokenableId])
+}
+
+model AccessToken {
+  id          Int       @id @default(autoincrement())
+  tokenableId Int
+  user        User      @relation(fields: [tokenableId], references: [id], onDelete: Cascade)
+  type        String
+  name        String?
+  hash        String
+  abilities   String
+  createdAt   DateTime
+  updatedAt   DateTime
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+
+  @@index([tokenableId, type])
+}
+```
+
+**TypeScript (`prisma/contract.ts`)**:
+
+```ts
+import {
+  autoincrement,
+  defineContract,
+  postgres17,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder'
+
+export const contract = defineContract(
+  { requiredCapabilities: [...postgres17, ...postgresDriver] },
+  ({ field, model, rel, type }) => {
+    const User = model('User', {
+      fields: {
+        id: field.column(type.Int()).id().default(autoincrement()),
+        fullName: field.column(type.String()).optional(),
+        email: field.column(type.String()).unique(),
+        password: field.column(type.String()),
+      },
+    })
+
+    const RememberMeToken = model('RememberMeToken', {
+      fields: {
+        id: field.column(type.Int()).id().default(autoincrement()),
+        tokenableId: field.column(type.Int()),
+        hash: field.column(type.String()),
+        createdAt: field.column(type.DateTime()),
+        updatedAt: field.column(type.DateTime()),
+        expiresAt: field.column(type.DateTime()),
+      },
+      relations: {
+        user: rel.belongsTo(User, { from: 'tokenableId', to: 'id' }).sql({
+          fk: { onDelete: 'cascade' },
+        }),
+      },
+    })
+
+    const AccessToken = model('AccessToken', {
+      fields: {
+        id: field.column(type.Int()).id().default(autoincrement()),
+        tokenableId: field.column(type.Int()),
+        type: field.column(type.String()),
+        name: field.column(type.String()).optional(),
+        hash: field.column(type.String()),
+        abilities: field.column(type.String()),
+        createdAt: field.column(type.DateTime()),
+        updatedAt: field.column(type.DateTime()),
+        lastUsedAt: field.column(type.DateTime()).optional(),
+        expiresAt: field.column(type.DateTime()).optional(),
+      },
+      relations: {
+        user: rel.belongsTo(User, { from: 'tokenableId', to: 'id' }).sql({
+          fk: { onDelete: 'cascade' },
+        }),
+      },
+    }).sql(({ cols, constraints }) => ({
+      indexes: [constraints.index([cols.tokenableId, cols.type])],
+    }))
+
+    return {
+      models: { User, RememberMeToken, AccessToken },
+    }
+  }
+)
+```
+
 ### Runtime service (`app/services/auth_service.ts`)
 
 All Prisma queries, password checks, and token providers live in your application service:
@@ -128,7 +236,33 @@ Run the setup command to wire `@adonisjs/limiter` with Prisma:
 node ace prisma:setup limiter
 ```
 
-This scaffolds `config/limiter.ts` and `start/limiter.ts`, registers `@adonisjs/limiter/limiter_provider`, sets `LIMITER_STORE=database` in `.env` and `start/env.ts`, and adds `model RateLimit` to your Prisma contract:
+This scaffolds `config/limiter.ts` and `start/limiter.ts`, registers `@adonisjs/limiter/limiter_provider`, sets `LIMITER_STORE=database` in `.env` and `start/env.ts`, and adds `model RateLimit` to your Prisma contract.
+
+### Schema (`contract.prisma` or `contract.ts`)
+
+**PSL (`prisma/contract.prisma`)**:
+
+```prisma
+model RateLimit {
+  key    String  @id
+  points Int     @default(0)
+  expire BigInt?
+}
+```
+
+**TypeScript (`prisma/contract.ts`)**:
+
+```ts
+const RateLimit = model('RateLimit', {
+  fields: {
+    key: field.column(type.String()).id(),
+    points: field.column(type.Int()).default(0),
+    expire: field.column(type.BigInt()).optional(),
+  },
+})
+```
+
+### Limiter config (`config/limiter.ts`)
 
 ```ts
 import env from '#start/env'
