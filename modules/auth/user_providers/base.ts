@@ -12,8 +12,9 @@ import { RuntimeException } from '@adonisjs/core/exceptions'
 import type { ApplicationService } from '@adonisjs/core/types'
 
 import debug from '../../../src/debug.ts'
+import { isObject } from '../../../src/helpers.ts'
 import type { PrimaryKey } from '../../../src/types.ts'
-import { extractUserId, isObject } from '../helpers.ts'
+import { extractUserId } from '../helpers.ts'
 import type { AuthServiceIdentityHooks, AuthServiceLoader } from '../types.ts'
 
 /**

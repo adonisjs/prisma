@@ -8,11 +8,9 @@
  */
 
 import { RuntimeException } from '@adonisjs/core/exceptions'
-import { isObject, resolveDbClient } from '../../src/helpers.ts'
+import { isObject } from '../../src/helpers.ts'
 import type { PrimaryKey, PrismaContractLike } from '../../src/types.ts'
 import type { TokenIdentifier } from './types.ts'
-
-export { isObject, resolveDbClient }
 
 const INT2_MIN = -32768
 const INT2_MAX = 32767
