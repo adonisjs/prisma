@@ -114,11 +114,12 @@ export async function configure(command: Configure) {
   const codemods = await command.createCodemods()
 
   /**
-   * Publish Prisma config, contract, and runtime client files
+   * Publish Prisma config, contract, runtime client, and lifecycle provider files
    */
   await codemods.makeUsingStub(stubsRoot, 'prisma/config.stub', { target })
   await codemods.makeUsingStub(stubsRoot, 'prisma/contract.stub', { target })
   await codemods.makeUsingStub(stubsRoot, 'prisma/db.stub', { target })
+  await codemods.makeUsingStub(stubsRoot, 'prisma/provider.stub', {})
 
   /**
    * Register `#prisma/*` subpath import alias
@@ -126,9 +127,10 @@ export async function configure(command: Configure) {
   await codemods.addImportAlias('#prisma/*', './prisma/*.js')
 
   /**
-   * Register Ace commands and copy `prisma/contract.json` into production builds
+   * Register provider, Ace commands, and copy `prisma/contract.json` into production builds
    */
   await codemods.updateRcFile((rcFile) => {
+    rcFile.addProvider('#providers/prisma_provider')
     rcFile.addCommand('@adonisjs/prisma/commands')
     rcFile.addMetaFile('prisma/contract.json', false)
   })

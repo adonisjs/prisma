@@ -1,7 +1,6 @@
 {{{
   exports({ to: app.makePath('prisma/db.ts') })
 }}}
-import app from '@adonisjs/core/services/app'
 import env from '#start/env'
 import {{ target.factoryName }} from '{{ target.pkg }}/runtime'
 import { contractFromJson } from '{{ target.pkg }}/static'
@@ -14,5 +13,3 @@ export const db = {{ target.factoryName }}({
   contract,
   {{ target.bindingKey }}: env.get('DATABASE_URL'),
 })
-
-app.terminating(() => db.close())
