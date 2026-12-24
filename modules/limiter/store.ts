@@ -26,8 +26,6 @@ const SUPPORTED_TARGETS: readonly PrismaSqlTarget[] = ['postgres', 'sqlite', 'my
 const CLEAR_EXPIRED_INTERVAL_MS = 300_000
 const CLEAR_EXPIRED_OLDER_THAN_MS = 3_600_000
 
-const activeCleanupTimers = new WeakMap<object, Set<string>>()
-
 type RateLimitTableMetadata = {
   target: PrismaSqlTarget
   tableRef: string
@@ -159,6 +157,7 @@ export class PrismaLimiterStore implements LimiterStoreContract {
   readonly #inMemoryBlockDuration: number
   readonly #execEvenly: boolean
   readonly #inMemoryBlockedKeys = new Map<string, number>()
+  #clearExpiredTimeoutId?: ReturnType<typeof setTimeout>
 
   get name() {
     return 'database'
@@ -262,34 +261,21 @@ export class PrismaLimiterStore implements LimiterStoreContract {
   }
 
   /**
-   * Schedules periodic background cleanup of keys expired over 1 hour ago.
-   * Deduplicated per `(db, tableRef)` so multiple limiters sharing a table
-   * only maintain one timer.
+   * Schedules periodic background cleanup of keys expired over 1 hour ago
    */
   #scheduleExpiredCleanup(): void {
-    let tables = activeCleanupTimers.get(this.#db)
-    if (!tables) {
-      tables = new Set()
-      activeCleanupTimers.set(this.#db, tables)
+    if (this.#clearExpiredTimeoutId) {
+      clearTimeout(this.#clearExpiredTimeoutId)
     }
 
-    if (tables.has(this.#table.tableRef)) {
-      return
-    }
-    tables.add(this.#table.tableRef)
-
-    const tick = () => {
-      const timer = setTimeout(() => {
-        this.clearExpired()
-          .catch(() => {})
-          .finally(() => {
-            tick()
-          })
-      }, CLEAR_EXPIRED_INTERVAL_MS)
-      timer.unref()
-    }
-
-    tick()
+    this.#clearExpiredTimeoutId = setTimeout(() => {
+      this.clearExpired()
+        .catch(() => {})
+        .finally(() => {
+          this.#scheduleExpiredCleanup()
+        })
+    }, CLEAR_EXPIRED_INTERVAL_MS)
+    this.#clearExpiredTimeoutId.unref()
   }
 
   /**
