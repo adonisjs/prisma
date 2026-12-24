@@ -24,7 +24,7 @@ Or pass flags directly:
 node ace configure @adonisjs/prisma --db=postgres
 ```
 
-This scaffolds `prisma.config.ts`, `prisma/contract.prisma`, and `prisma/db.ts`, sets `DATABASE_URL` in `.env` and `start/env.ts`, adds the `#prisma/*` import alias, registers `@adonisjs/prisma/commands`, and copies `prisma/contract.json` into production builds.
+This scaffolds `prisma.config.ts`, `prisma/contract.prisma`, `prisma/db.ts`, and `providers/prisma_provider.ts` (which closes `db` on app shutdown), sets `DATABASE_URL` in `.env` and `start/env.ts`, adds the `#prisma/*` import alias, registers `#providers/prisma_provider` and `@adonisjs/prisma/commands`, and copies `prisma/contract.json` into production builds.
 
 ## Auth integration
 

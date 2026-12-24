@@ -1,0 +1,16 @@
+{{{
+  exports({ to: app.providersPath('prisma_provider.ts') })
+}}}
+import type { ApplicationService } from '@adonisjs/core/types'
+
+export default class PrismaProvider {
+  constructor(protected app: ApplicationService) {}
+
+  /**
+   * Close the Prisma database connection when the application shuts down
+   */
+  async shutdown() {
+    const { db } = await import('#prisma/db')
+    await db.close()
+  }
+}

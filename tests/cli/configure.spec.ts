@@ -63,6 +63,7 @@ test.group('Configure', (group) => {
     await assert.fileExists('prisma.config.ts')
     await assert.fileExists('prisma/contract.prisma')
     await assert.fileExists('prisma/db.ts')
+    await assert.fileExists('providers/prisma_provider.ts')
 
     await assert.fileContains('prisma.config.ts', [
       `@prisma/orm-postgres/config`,
@@ -72,13 +73,22 @@ test.group('Configure', (group) => {
     await assert.fileContains('prisma/db.ts', [
       `@prisma/orm-postgres/runtime`,
       `url: env.get('DATABASE_URL')`,
-      `app.terminating(() => db.close())`,
+    ])
+    assert.notInclude(await fs.contents('prisma/db.ts'), 'app.terminating')
+    await assert.fileContains('providers/prisma_provider.ts', [
+      `export default class PrismaProvider`,
+      `const { db } = await import('#prisma/db')`,
+      `await db.close()`,
     ])
     await assert.fileContains('.env', 'DATABASE_URL=postgresql://root:root@127.0.0.1:5432/app')
     await assert.fileContains('start/env.ts', 'DATABASE_URL: Env.schema.string()')
     const pkg = JSON.parse(await fs.contents('package.json'))
     assert.equal(pkg.imports['#prisma/*'], './prisma/*.js')
-    await assert.fileContains('adonisrc.ts', ['@adonisjs/prisma/commands', 'prisma/contract.json'])
+    await assert.fileContains('adonisrc.ts', [
+      '#providers/prisma_provider',
+      '@adonisjs/prisma/commands',
+      'prisma/contract.json',
+    ])
   })
 
   test('configure sqlite target via interactive prompt', async ({ assert, fs }) => {
