@@ -7,7 +7,7 @@
  * file that was distributed with this source code.
  */
 
-import { inspectPrismaModel } from '../../../src/prisma_client.ts'
+import { BasePrismaClient } from '../../../src/prisma_client.ts'
 import type { PrismaSqlClientLike } from '../../../src/types.ts'
 import type { RateLimitCollection } from '../types.ts'
 import type { BaseLimiterClient } from './base.ts'
@@ -22,7 +22,7 @@ export function createLimiterClient(
   db: PrismaSqlClientLike<any>,
   model: RateLimitCollection
 ): BaseLimiterClient {
-  const metadata = inspectPrismaModel(model, db)
+  const metadata = BasePrismaClient.inspectModel(model, db)
 
   switch (metadata.target) {
     case 'postgres':

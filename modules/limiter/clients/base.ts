@@ -8,18 +8,9 @@
  */
 
 import { RuntimeException } from '@adonisjs/core/exceptions'
-import {
-  BasePrismaClient,
-  raw,
-  sql,
-  type InspectedModelMetadata,
-} from '../../../src/prisma_client.ts'
-import type { PrismaSqlClientLike } from '../../../src/types.ts'
-
-export type RateLimitRecord = {
-  points: number
-  expire: bigint | null
-}
+import { BasePrismaClient } from '../../../src/prisma_client.ts'
+import type { InspectedModelMetadata, PrismaSqlClientLike } from '../../../src/types.ts'
+import type { RateLimitRecord } from '../types.ts'
 
 /**
  * Base Prisma client for `@adonisjs/limiter`. Implements dialect-agnostic
@@ -75,7 +66,8 @@ export abstract class BaseLimiterClient extends BasePrismaClient {
    */
   get(rlKey: string): Promise<RateLimitRecord | null> {
     const now = BigInt(Date.now())
-    const query = sql`SELECT ${raw(this.returningColumns)} FROM ${raw(this.tableRef)} WHERE ${raw(this.keyColumn)} = ${rlKey} AND (${raw(this.expireColumn)} > ${now} OR ${raw(this.expireColumn)} IS NULL) LIMIT 1`
+    const query = this
+      .sql`SELECT ${this.raw(this.returningColumns)} FROM ${this.raw(this.tableRef)} WHERE ${this.raw(this.keyColumn)} = ${rlKey} AND (${this.raw(this.expireColumn)} > ${now} OR ${this.raw(this.expireColumn)} IS NULL) LIMIT 1`
 
     return this.queryFirst<RateLimitRecord>(query, this.rowSpec)
   }
@@ -84,7 +76,8 @@ export abstract class BaseLimiterClient extends BasePrismaClient {
    * Deletes a single rate limit row by prefixed key
    */
   async delete(rlKey: string): Promise<boolean> {
-    const query = sql`DELETE FROM ${raw(this.tableRef)} WHERE ${raw(this.keyColumn)} = ${rlKey}`
+    const query = this
+      .sql`DELETE FROM ${this.raw(this.tableRef)} WHERE ${this.raw(this.keyColumn)} = ${rlKey}`
     const stats = await this.execute(query)
     return stats.affectedRows > 0
   }
@@ -93,7 +86,8 @@ export abstract class BaseLimiterClient extends BasePrismaClient {
    * Deletes all rows expired before `before` (Unix epoch milliseconds)
    */
   async clearExpired(before: number): Promise<number> {
-    const query = sql`DELETE FROM ${raw(this.tableRef)} WHERE ${raw(this.expireColumn)} < ${BigInt(before)}`
+    const query = this
+      .sql`DELETE FROM ${this.raw(this.tableRef)} WHERE ${this.raw(this.expireColumn)} < ${BigInt(before)}`
     const stats = await this.execute(query)
     return stats.affectedRows
   }
@@ -102,7 +96,7 @@ export abstract class BaseLimiterClient extends BasePrismaClient {
    * Removes all rows from the rate limit table
    */
   async clear(): Promise<void> {
-    const query = sql`DELETE FROM ${raw(this.tableRef)}`
+    const query = this.sql`DELETE FROM ${this.raw(this.tableRef)}`
     await this.execute(query)
   }
 }

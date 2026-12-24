@@ -14,8 +14,8 @@ import type { LimiterStoreContract } from '@adonisjs/limiter/types'
 
 import debug from '../../src/debug.ts'
 import { createLimiterClient } from './clients/main.ts'
-import type { BaseLimiterClient, RateLimitRecord } from './clients/base.ts'
-import type { PrismaLimiterStoreConfig } from './types.ts'
+import type { BaseLimiterClient } from './clients/base.ts'
+import type { PrismaLimiterStoreConfig, RateLimitRecord } from './types.ts'
 
 const CLEAR_EXPIRED_INTERVAL_MS = 300_000
 const CLEAR_EXPIRED_OLDER_THAN_MS = 3_600_000

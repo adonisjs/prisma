@@ -28,6 +28,14 @@ export type RateLimitRow = {
 }
 
 /**
+ * Decoded rate limit state returned by internal limiter SQL clients
+ */
+export type RateLimitRecord = {
+  points: number
+  expire: bigint | null
+}
+
+/**
  * Minimal Prisma 8 SQL ORM collection shape for a rate limit model
  */
 export type RateLimitCollection = {

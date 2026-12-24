@@ -121,3 +121,32 @@ export type PrismaDbModule<Client extends PrismaClientLike<any>> =
  */
 export type PrismaDbLoader<Client extends PrismaClientLike<any>> =
   Client | (() => Promise<PrismaDbModule<Client>>)
+
+/**
+ * Trusted static SQL fragment spliced directly into a compiled raw SQL template
+ */
+export type RawSqlFragment = {
+  readonly [key: symbol]: true
+  readonly text: string
+}
+
+/**
+ * Compiled raw SQL template parts and bound parameter values for Prisma 8 `db.raw.sql`
+ */
+export type CompiledRawSql = {
+  readonly strings: TemplateStringsArray
+  readonly values: unknown[]
+}
+
+/**
+ * Metadata extracted from a Prisma 8 ORM model collection and its contract
+ */
+export type InspectedModelMetadata = {
+  readonly target: PrismaSqlTarget
+  readonly tableName: string
+  readonly modelName?: string
+  readonly namespaceId?: string
+  readonly tableRef: string
+  readonly fieldColumns: Record<string, string>
+  readonly columnCodecs: Record<string, string>
+}

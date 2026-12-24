@@ -10,175 +10,29 @@
 import { RuntimeException } from '@adonisjs/core/exceptions'
 import { isObject } from './helpers.ts'
 import type {
+  CompiledRawSql,
+  InspectedModelMetadata,
   PrismaContractLike,
   PrismaSqlClientLike,
   PrismaSqlQueryClientLike,
   PrismaSqlTarget,
+  RawSqlFragment,
 } from './types.ts'
 
-export const SUPPORTED_SQL_TARGETS: readonly PrismaSqlTarget[] = [
-  'postgres',
-  'sqlite',
-  'mysql',
-  'mariadb',
-]
-
 const RAW_FRAGMENT = Symbol('prisma.raw.fragment')
-
-export type RawSqlFragment = {
-  readonly [RAW_FRAGMENT]: true
-  readonly text: string
-}
-
-export type CompiledRawSql = {
-  readonly strings: TemplateStringsArray
-  readonly values: unknown[]
-}
-
-/**
- * Marks a trusted SQL fragment (such as a quoted contract identifier or keyword)
- * to be spliced directly into a `sql` template instead of bound as a parameter.
- */
-export function raw(text: string): RawSqlFragment {
-  return { [RAW_FRAGMENT]: true, text }
-}
-
-function isRawFragment(value: unknown): value is RawSqlFragment {
-  return typeof value === 'object' && value !== null && RAW_FRAGMENT in value
-}
-
-/**
- * Tagged template helper that combines static SQL fragments (`raw(...)`) with
- * parameterized values into arguments accepted by Prisma 8's `db.raw.sql(...)`.
- */
-export function sql(strings: TemplateStringsArray, ...interpolations: unknown[]): CompiledRawSql {
-  const parts: string[] = [strings[0]]
-  const values: unknown[] = []
-
-  for (const [i, value] of interpolations.entries()) {
-    const nextString = strings[i + 1]
-
-    if (isRawFragment(value)) {
-      parts[parts.length - 1] += value.text + nextString
-    } else {
-      values.push(value)
-      parts.push(nextString)
-    }
-  }
-
-  return {
-    strings: Object.assign([...parts], { raw: [...parts] }) as unknown as TemplateStringsArray,
-    values,
-  }
-}
-
-/**
- * Quotes a SQL identifier safely for the given Prisma SQL target
- */
-export function quoteIdentifier(identifier: string, target: PrismaSqlTarget): string {
-  if (target === 'mysql' || target === 'mariadb') {
-    return `\`${identifier.replaceAll('`', '``')}\``
-  }
-  return `"${identifier.replaceAll('"', '""')}"`
-}
-
-export type InspectedModelMetadata = {
-  readonly target: PrismaSqlTarget
-  readonly tableName: string
-  readonly modelName?: string
-  readonly namespaceId?: string
-  readonly tableRef: string
-  readonly fieldColumns: Record<string, string>
-  readonly columnCodecs: Record<string, string>
-}
-
-/**
- * Inspects a Prisma 8 ORM model collection and its contract to extract the
- * SQL dialect, table reference, field-to-column `@map` names, and column codecs.
- */
-export function inspectPrismaModel(
-  model: unknown,
-  db: PrismaSqlClientLike<any>
-): InspectedModelMetadata {
-  if (!isObject(model)) {
-    throw new RuntimeException(
-      'Invalid Prisma model collection. Pass a Prisma 8 ORM model collection (e.g. db.orm.public.RateLimit).'
-    )
-  }
-
-  const contract = (model.contract ?? db.contract) as PrismaContractLike | undefined
-  const target = contract?.target as PrismaSqlTarget | undefined
-
-  if (!target || !SUPPORTED_SQL_TARGETS.includes(target)) {
-    throw new RuntimeException(
-      `Unsupported Prisma target "${target ?? 'unknown'}". Only PostgreSQL, MySQL, MariaDB, and SQLite are supported.`
-    )
-  }
-
-  const tableName = model.tableName as string | undefined
-  const modelName = model.modelName as string | undefined
-  const namespaceId = model.namespaceId as string | undefined
-
-  if (!tableName) {
-    throw new RuntimeException('Unable to resolve table name from the Prisma model collection.')
-  }
-
-  const domainNamespaces = contract?.domain?.namespaces
-  const domainModel =
-    (namespaceId !== undefined && modelName !== undefined
-      ? domainNamespaces?.[namespaceId]?.models?.[modelName]
-      : undefined) ??
-    (modelName !== undefined
-      ? Object.values(domainNamespaces ?? {})
-          .map((ns) => ns?.models?.[modelName])
-          .find(Boolean)
-      : undefined)
-
-  const fieldColumns: Record<string, string> = {}
-  for (const [field, mapping] of Object.entries(domainModel?.storage?.fields ?? {})) {
-    if (mapping?.column) {
-      fieldColumns[field] = mapping.column
-    }
-  }
-
-  const storageNamespaces = contract?.storage?.namespaces
-  const storageTable =
-    (namespaceId !== undefined
-      ? storageNamespaces?.[namespaceId]?.entries?.table?.[tableName]
-      : undefined) ??
-    Object.values(storageNamespaces ?? {})
-      .map((ns) => ns?.entries?.table?.[tableName])
-      .find(Boolean)
-
-  const columnCodecs: Record<string, string> = {}
-  for (const [column, meta] of Object.entries(storageTable?.columns ?? {})) {
-    if (meta?.codecId) {
-      columnCodecs[column] = meta.codecId
-    }
-  }
-
-  const quotedTable = quoteIdentifier(tableName, target)
-  const tableRef =
-    target === 'postgres' && namespaceId && namespaceId !== 'unbound'
-      ? `${quoteIdentifier(namespaceId, target)}.${quotedTable}`
-      : quotedTable
-
-  return {
-    target,
-    tableName,
-    modelName,
-    namespaceId,
-    tableRef,
-    fieldColumns,
-    columnCodecs,
-  }
-}
 
 /**
  * Internal base class wrapping a Prisma 8 SQL client and inspected model metadata
  * for integrations that execute dialect-aware SQL queries.
  */
 export abstract class BasePrismaClient {
+  static readonly SUPPORTED_TARGETS: readonly PrismaSqlTarget[] = [
+    'postgres',
+    'sqlite',
+    'mysql',
+    'mariadb',
+  ]
+
   protected readonly db: PrismaSqlClientLike<any>
   protected readonly metadata: InspectedModelMetadata
 
@@ -196,10 +50,136 @@ export abstract class BasePrismaClient {
   }
 
   /**
+   * Quotes a SQL identifier safely for the given Prisma SQL target
+   */
+  static quoteIdentifier(identifier: string, target: PrismaSqlTarget): string {
+    if (target === 'mysql' || target === 'mariadb') {
+      return `\`${identifier.replaceAll('`', '``')}\``
+    }
+    return `"${identifier.replaceAll('"', '""')}"`
+  }
+
+  /**
+   * Inspects a Prisma 8 ORM model collection and its contract to extract the
+   * SQL dialect, table reference, field-to-column `@map` names, and column codecs.
+   */
+  static inspectModel(model: unknown, db: PrismaSqlClientLike<any>): InspectedModelMetadata {
+    if (!isObject(model)) {
+      throw new RuntimeException(
+        'Invalid Prisma model collection. Pass a Prisma 8 ORM model collection (e.g. db.orm.public.RateLimit).'
+      )
+    }
+
+    const contract = (model.contract ?? db.contract) as PrismaContractLike | undefined
+    const target = contract?.target as PrismaSqlTarget | undefined
+
+    if (!target || !BasePrismaClient.SUPPORTED_TARGETS.includes(target)) {
+      throw new RuntimeException(
+        `Unsupported Prisma target "${target ?? 'unknown'}". Only PostgreSQL, MySQL, MariaDB, and SQLite are supported.`
+      )
+    }
+
+    const tableName = model.tableName as string | undefined
+    const modelName = model.modelName as string | undefined
+    const namespaceId = model.namespaceId as string | undefined
+
+    if (!tableName) {
+      throw new RuntimeException('Unable to resolve table name from the Prisma model collection.')
+    }
+
+    const domainNamespaces = contract?.domain?.namespaces
+    const domainModel =
+      (namespaceId !== undefined && modelName !== undefined
+        ? domainNamespaces?.[namespaceId]?.models?.[modelName]
+        : undefined) ??
+      (modelName !== undefined
+        ? Object.values(domainNamespaces ?? {})
+            .map((ns) => ns?.models?.[modelName])
+            .find(Boolean)
+        : undefined)
+
+    const fieldColumns: Record<string, string> = {}
+    for (const [field, mapping] of Object.entries(domainModel?.storage?.fields ?? {})) {
+      if (mapping?.column) {
+        fieldColumns[field] = mapping.column
+      }
+    }
+
+    const storageNamespaces = contract?.storage?.namespaces
+    const storageTable =
+      (namespaceId !== undefined
+        ? storageNamespaces?.[namespaceId]?.entries?.table?.[tableName]
+        : undefined) ??
+      Object.values(storageNamespaces ?? {})
+        .map((ns) => ns?.entries?.table?.[tableName])
+        .find(Boolean)
+
+    const columnCodecs: Record<string, string> = {}
+    for (const [column, meta] of Object.entries(storageTable?.columns ?? {})) {
+      if (meta?.codecId) {
+        columnCodecs[column] = meta.codecId
+      }
+    }
+
+    const quotedTable = BasePrismaClient.quoteIdentifier(tableName, target)
+    const tableRef =
+      target === 'postgres' && namespaceId && namespaceId !== 'unbound'
+        ? `${BasePrismaClient.quoteIdentifier(namespaceId, target)}.${quotedTable}`
+        : quotedTable
+
+    return {
+      target,
+      tableName,
+      modelName,
+      namespaceId,
+      tableRef,
+      fieldColumns,
+      columnCodecs,
+    }
+  }
+
+  #isRawFragment(value: unknown): value is RawSqlFragment {
+    return typeof value === 'object' && value !== null && RAW_FRAGMENT in value
+  }
+
+  /**
+   * Marks a trusted SQL fragment (such as a quoted contract identifier or keyword)
+   * to be spliced directly into a `this.sql` template instead of bound as a parameter.
+   */
+  protected raw(text: string): RawSqlFragment {
+    return { [RAW_FRAGMENT]: true, text }
+  }
+
+  /**
+   * Tagged template helper that combines static SQL fragments (`this.raw(...)`) with
+   * parameterized values into arguments accepted by Prisma 8's `db.raw.sql(...)`.
+   */
+  protected sql(strings: TemplateStringsArray, ...interpolations: unknown[]): CompiledRawSql {
+    const parts: string[] = [strings[0]]
+    const values: unknown[] = []
+
+    for (const [i, value] of interpolations.entries()) {
+      const nextString = strings[i + 1]
+
+      if (this.#isRawFragment(value)) {
+        parts[parts.length - 1] += value.text + nextString
+      } else {
+        values.push(value)
+        parts.push(nextString)
+      }
+    }
+
+    return {
+      strings: Object.assign([...parts], { raw: [...parts] }) as unknown as TemplateStringsArray,
+      values,
+    }
+  }
+
+  /**
    * Quotes a SQL identifier for the active dialect
    */
   protected quote(identifier: string): string {
-    return quoteIdentifier(identifier, this.metadata.target)
+    return BasePrismaClient.quoteIdentifier(identifier, this.metadata.target)
   }
 
   /**
