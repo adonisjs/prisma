@@ -18,7 +18,9 @@
     "./commands": "./build/commands/main.js",
     "./commands/*": "./build/commands/*.js",
     "./auth": "./build/modules/auth/main.js",
-    "./types/auth": "./build/modules/auth/types.js"
+    "./types/auth": "./build/modules/auth/types.js",
+    "./limiter": "./build/modules/limiter/main.js",
+    "./types/limiter": "./build/modules/limiter/types.js"
   },
   "scripts": {
     "pretest": "npm run lint",
@@ -47,6 +49,7 @@
     "@adonisjs/auth": "^10.1.1",
     "@adonisjs/core": "^7.7.0",
     "@adonisjs/eslint-config": "^3.1.0",
+    "@adonisjs/limiter": "^3.0.1",
     "@adonisjs/prettier-config": "^1.5.0",
     "@adonisjs/session": "^8.4.0",
     "@adonisjs/tsconfig": "^2.0.0",
@@ -78,13 +81,17 @@
   "peerDependencies": {
     "@adonisjs/assembler": "^8.0.0",
     "@adonisjs/auth": "^10.1.1",
-    "@adonisjs/core": "^7.7.0"
+    "@adonisjs/core": "^7.7.0",
+    "@adonisjs/limiter": "^3.0.1"
   },
   "peerDependenciesMeta": {
     "@adonisjs/assembler": {
       "optional": true
     },
     "@adonisjs/auth": {
+      "optional": true
+    },
+    "@adonisjs/limiter": {
       "optional": true
     }
   },
@@ -139,7 +146,9 @@
       "./stubs/main.ts",
       "./commands/prisma_setup.ts",
       "./modules/auth/main.ts",
-      "./modules/auth/types.ts"
+      "./modules/auth/types.ts",
+      "./modules/limiter/main.ts",
+      "./modules/limiter/types.ts"
     ],
     "outDir": "./build",
     "clean": true,

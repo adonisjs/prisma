@@ -12,6 +12,10 @@ configure({
       files: ['tests/auth/**/*.spec.ts'],
     },
     {
+      name: 'limiter',
+      files: ['tests/limiter/**/*.spec.ts'],
+    },
+    {
       name: 'cli',
       files: ['tests/cli/**/*.spec.ts'],
     },

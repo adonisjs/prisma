@@ -8,13 +8,11 @@
  */
 
 import { RuntimeException } from '@adonisjs/core/exceptions'
-import type {
-  PrimaryKey,
-  PrismaClientLike,
-  PrismaContractLike,
-  PrismaDbLoader,
-} from '../../src/types.ts'
+import { isObject, resolveDbClient } from '../../src/helpers.ts'
+import type { PrimaryKey, PrismaContractLike } from '../../src/types.ts'
 import type { TokenIdentifier } from './types.ts'
+
+export { isObject, resolveDbClient }
 
 const INT2_MIN = -32768
 const INT2_MAX = 32767
@@ -24,39 +22,6 @@ const INT8_MIN = -9223372036854775808n
 const INT8_MAX = 9223372036854775807n
 const INTEGER_PATTERN = /^-?\d+$/
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/**
- * Checks whether a value is a non-null plain object
- */
-export function isObject(value: unknown): value is Record<string, any> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-/**
- * Resolves a Prisma client from either a direct client instance or a lazy
- * dynamic import (`() => import('#prisma/db')`).
- */
-export async function resolveDbClient<Client extends PrismaClientLike<any>>(
-  loader: PrismaDbLoader<Client>
-): Promise<Client> {
-  const loaded = typeof loader === 'function' ? await loader() : loader
-
-  if (isObject(loaded)) {
-    if ('orm' in loaded && typeof loaded.transaction === 'function') {
-      return loaded as Client
-    }
-    if ('db' in loaded && isObject(loaded.db) && 'orm' in loaded.db) {
-      return loaded.db as Client
-    }
-    if ('default' in loaded && isObject(loaded.default) && 'orm' in loaded.default) {
-      return loaded.default as Client
-    }
-  }
-
-  throw new RuntimeException(
-    'Invalid Prisma client loader. Pass a Prisma client instance or a module exporting "db" or "default".'
-  )
-}
 
 /**
  * Inspects a Prisma 8 SQL collection's contract metadata to determine

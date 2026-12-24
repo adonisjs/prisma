@@ -42,6 +42,14 @@ async function setupApp(
   await fs.createJson('package.json', { name: 'test-app', type: 'module' })
   await fs.createJson('tsconfig.json', {})
   await fs.create('adonisrc.ts', `export default defineConfig({})`)
+  await fs.create('.env', `NODE_ENV=development\n`)
+  await fs.create(
+    'start/env.ts',
+    `import { Env } from '@adonisjs/core/env'
+
+export default await Env.create(new URL('../', import.meta.url), {})
+`
+  )
   await fs.create(
     'start/kernel.ts',
     `import router from '@adonisjs/core/services/router'
@@ -184,7 +192,7 @@ model User {
     await badIntegration.exec()
     badIntegration.assertFailed()
     badIntegration.assertLog(
-      '[ red(error) ] Invalid integration "unknown". Supported integrations are: auth'
+      '[ red(error) ] Invalid integration "unknown". Supported integrations are: auth and limiter'
     )
 
     const badGuard = await ace.create(PrismaSetup, ['auth', '--guard=jwt'])
@@ -246,5 +254,69 @@ export default { orm: ormConfig({ contract: './prisma/contract.ts' }) }
     command.assertLog(
       '[ blue(info) ] Detected TypeScript contract at "prisma/contract.ts". Add these models to your contract:'
     )
+  })
+
+  test('setup limiter integration for postgres', async ({ assert, fs }) => {
+    const app = await setupApp(fs, '@prisma/orm-postgres')
+    const ace = await app.container.make('ace')
+
+    const command = await ace.create(PrismaSetup, ['limiter'])
+    await command.exec()
+
+    command.assertSucceeded()
+    await assert.fileExists('config/limiter.ts')
+    await assert.fileExists('start/limiter.ts')
+    await assert.fileContains('config/limiter.ts', [
+      `import { defineConfig, stores } from '@adonisjs/limiter'`,
+      `import { prismaStore } from '@adonisjs/prisma/limiter'`,
+      `db: () => import('#prisma/db')`,
+      `model: (db) => db.orm.public.RateLimit`,
+    ])
+    await assert.fileContains('start/limiter.ts', `limiter.define('global'`)
+    await assert.fileContains('adonisrc.ts', '@adonisjs/limiter/limiter_provider')
+    await assert.fileContains('.env', 'LIMITER_STORE=database')
+    await assert.fileContains(
+      'start/env.ts',
+      `LIMITER_STORE: Env.schema.enum(['database', 'memory'] as const)`
+    )
+    await assert.fileContains('prisma/contract.prisma', [
+      'model RateLimit {',
+      'key    String  @id',
+      'points Int     @default(0)',
+      'expire BigInt?',
+    ])
+  })
+
+  test('setup limiter integration for sqlite without duplicating RateLimit model', async ({
+    assert,
+    fs,
+  }) => {
+    const app = await setupApp(fs, '@prisma/orm-sqlite')
+    await fs.create(
+      'prisma/contract.prisma',
+      `// use prisma-8
+
+capabilities {
+  +sqlite3_39
+  +sqliteDriver
+}
+
+model RateLimit {
+  key    String  @id
+  points Int     @default(0)
+  expire BigInt?
+}
+`
+    )
+
+    const ace = await app.container.make('ace')
+    const command = await ace.create(PrismaSetup, ['limiter'])
+    await command.exec()
+
+    command.assertSucceeded()
+    await assert.fileContains('config/limiter.ts', `model: (db) => db.orm.RateLimit`)
+
+    const contract = await fs.contents('prisma/contract.prisma')
+    assert.lengthOf(contract.match(/\bmodel\s+RateLimit\b/g) ?? [], 1)
   })
 })

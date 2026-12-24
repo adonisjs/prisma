@@ -15,11 +15,17 @@ import { BaseCommand, args, flags } from '@adonisjs/core/ace'
 import { TARGETS } from '../configure.ts'
 import { stubsRoot } from '../stubs/main.ts'
 
-const KNOWN_INTEGRATIONS = ['auth'] as const
+const KNOWN_INTEGRATIONS = ['auth', 'limiter'] as const
 const KNOWN_GUARDS = ['session', 'access_tokens', 'basic_auth'] as const
 
 type GuardName = (typeof KNOWN_GUARDS)[number]
 type TargetConfig = (typeof TARGETS)[keyof typeof TARGETS]
+
+const RATE_LIMIT_MODEL = `model RateLimit {
+  key    String  @id
+  points Int     @default(0)
+  expire BigInt?
+}`
 
 const USER_MODEL = `model User {
   id       Int     @id @default(autoincrement())
@@ -61,7 +67,7 @@ export default class PrismaSetup extends BaseCommand {
   static description = 'Configure an AdonisJS package integration with Prisma'
 
   @args.string({
-    description: 'Integration to configure (e.g. auth)',
+    description: 'Integration to configure (e.g. auth, limiter)',
     required: false,
   })
   declare integration?: string
@@ -126,16 +132,14 @@ export default class PrismaSetup extends BaseCommand {
   }
 
   /**
-   * Creates or updates the Prisma contract file with required auth models.
+   * Creates or updates the Prisma contract file with required models.
    * For TypeScript contracts (`.ts`), prints the required model definitions instead.
    */
-  async #syncAuthModels(
-    guard: GuardName,
+  async #syncModels(
+    models: Array<{ name: string; definition: string }>,
     target: TargetConfig,
     contractRelativePath: string
   ): Promise<void> {
-    const models = this.#getAuthModels(guard)
-
     if (contractRelativePath.endsWith('.ts')) {
       this.logger.info(
         `Detected TypeScript contract at "${contractRelativePath}". Add these models to your contract:`
@@ -263,7 +267,52 @@ export default class PrismaSetup extends BaseCommand {
     /**
      * Create or update the Prisma contract with required auth models
      */
-    await this.#syncAuthModels(guard, target, contractRelativePath)
+    await this.#syncModels(this.#getAuthModels(guard), target, contractRelativePath)
+  }
+
+  /**
+   * Configures `@adonisjs/limiter` with `@adonisjs/prisma/limiter`
+   */
+  async #setupLimiter(): Promise<void> {
+    const { target, ormPrefix, contractRelativePath } = await this.#detectPrismaProject()
+    const codemods = await this.createCodemods()
+    codemods.overwriteExisting = this.force === true
+
+    /**
+     * Publish config/limiter.ts and start/limiter.ts
+     */
+    await codemods.makeUsingStub(stubsRoot, 'limiter/config.stub', { ormPrefix })
+    await codemods.makeUsingStub(stubsRoot, 'limiter/start.stub', {})
+
+    /**
+     * Register limiter service provider
+     */
+    await codemods.updateRcFile((rcFile) => {
+      rcFile.addProvider('@adonisjs/limiter/limiter_provider')
+    })
+
+    /**
+     * Define LIMITER_STORE env variable and validation
+     */
+    await codemods.defineEnvVariables({
+      LIMITER_STORE: 'database',
+    })
+
+    await codemods.defineEnvValidations({
+      leadingComment: 'Variables for configuring the limiter package',
+      variables: {
+        LIMITER_STORE: `Env.schema.enum(['database', 'memory'] as const)`,
+      },
+    })
+
+    /**
+     * Create or update the Prisma contract with the RateLimit model
+     */
+    await this.#syncModels(
+      [{ name: 'RateLimit', definition: RATE_LIMIT_MODEL }],
+      target,
+      contractRelativePath
+    )
   }
 
   async run(): Promise<void> {
@@ -293,6 +342,8 @@ export default class PrismaSetup extends BaseCommand {
 
     if (selectedIntegration === 'auth') {
       await this.#setupAuth()
+    } else if (selectedIntegration === 'limiter') {
+      await this.#setupLimiter()
     }
   }
 }

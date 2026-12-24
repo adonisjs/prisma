@@ -13,10 +13,34 @@
 export type PrimaryKey = string | number | bigint
 
 /**
+ * Supported Prisma 8 SQL target identifiers
+ */
+export type PrismaSqlTarget = 'postgres' | 'sqlite' | 'mysql' | 'mariadb'
+
+/**
  * Minimal structural representation of a Prisma 8 contract used to
- * inspect table primary key codecs without depending on a target package.
+ * inspect table names, column mappings, and codecs without depending
+ * on a target package.
  */
 export type PrismaContractLike = {
+  readonly target?: string
+  readonly domain?: {
+    readonly namespaces?: Record<
+      string,
+      {
+        readonly models?: Record<
+          string,
+          {
+            readonly storage?: {
+              readonly namespaceId?: string
+              readonly table?: string
+              readonly fields?: Record<string, { readonly column?: string }>
+            }
+          }
+        >
+      }
+    >
+  }
   readonly storage?: {
     readonly namespaces?: Record<
       string,
@@ -26,13 +50,26 @@ export type PrismaContractLike = {
             string,
             {
               readonly primaryKey?: { readonly columns?: readonly string[] }
-              readonly columns?: Record<string, { readonly codecId?: string }>
+              readonly columns?: Record<
+                string,
+                { readonly codecId?: string; readonly nullable?: boolean }
+              >
             }
           >
         }
       }
     >
   }
+}
+
+/**
+ * Minimal raw SQL builder surface exposed by a Prisma 8 SQL client
+ */
+export type PrismaRawSqlBuilder = {
+  returnsRow(
+    spec: Record<string, string | { readonly codecId: string; readonly nullable?: boolean }>
+  ): { build(): any }
+  affectedCount(): { build(): any }
 }
 
 /**
@@ -50,6 +87,25 @@ export type PrismaQueryClientLike<Orm = any> = {
 export type PrismaClientLike<Orm = any> = PrismaQueryClientLike<Orm> & {
   readonly contract?: PrismaContractLike
   transaction<T>(run: (tx: PrismaQueryClientLike<Orm>) => PromiseLike<T>): Promise<T>
+}
+
+/**
+ * Prisma 8 SQL queryable surface supporting raw parameterized SQL queries
+ */
+export type PrismaSqlQueryClientLike<Orm = any> = PrismaQueryClientLike<Orm> & {
+  readonly raw: {
+    sql(strings: TemplateStringsArray, ...values: unknown[]): PrismaRawSqlBuilder
+  }
+  query<Row = Record<string, unknown>>(plan: any): AsyncIterable<Row>
+  execute(plan: any): Promise<{ readonly affectedRows: number }>
+}
+
+/**
+ * Prisma 8 SQL client surface with raw SQL execution and interactive transactions
+ */
+export type PrismaSqlClientLike<Orm = any> = PrismaSqlQueryClientLike<Orm> & {
+  readonly contract?: PrismaContractLike
+  transaction<T>(run: (tx: PrismaSqlQueryClientLike<Orm>) => PromiseLike<T>): Promise<T>
 }
 
 /**
