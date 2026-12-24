@@ -96,7 +96,9 @@ export type PrismaSqlQueryClientLike<Orm = any> = PrismaQueryClientLike<Orm> & {
   readonly raw: {
     sql(strings: TemplateStringsArray, ...values: unknown[]): PrismaRawSqlBuilder
   }
-  query<Row = Record<string, unknown>>(plan: any): AsyncIterable<Row>
+  query<Row = Record<string, unknown>>(
+    plan: any
+  ): AsyncIterable<Row> & { first(): Promise<Row | null> }
   execute(plan: any): Promise<{ readonly affectedRows: number }>
 }
 

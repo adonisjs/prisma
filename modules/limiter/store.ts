@@ -61,16 +61,6 @@ function createTemplateStrings(parts: readonly string[]): TemplateStringsArray {
 }
 
 /**
- * Reads a single row from a Prisma 8 `db.query(plan)` async iterable
- */
-async function readFirstRow<Row>(iterable: AsyncIterable<Row>): Promise<Row | null> {
-  for await (const row of iterable) {
-    return row
-  }
-  return null
-}
-
-/**
  * Resolves table, namespace, column names (including `@map`/`@@map`), and codecs
  * directly from the Prisma 8 model collection and contract metadata.
  */
@@ -408,7 +398,7 @@ export class PrismaLimiterStore implements LimiterStoreContract {
               .returnsRow(this.#rowSpec())
               .build()
 
-      const row = await readFirstRow<RateLimitRawRow>(this.#db.query<RateLimitRawRow>(plan))
+      const row = await this.#db.query<RateLimitRawRow>(plan).first()
       if (!row) {
         throw new RuntimeException(`Failed to upsert rate limit key "${rlKey}"`)
       }
@@ -480,7 +470,7 @@ export class PrismaLimiterStore implements LimiterStoreContract {
               .returnsRow(this.#rowSpec())
               .build()
 
-      const row = await readFirstRow<RateLimitRawRow>(this.#db.query<RateLimitRawRow>(plan))
+      const row = await this.#db.query<RateLimitRawRow>(plan).first()
       if (!row) {
         throw new RuntimeException(`Failed to upsert rate limit key "${rlKey}"`)
       }
@@ -578,14 +568,14 @@ export class PrismaLimiterStore implements LimiterStoreContract {
         .sql(
           createTemplateStrings([
             `SELECT ${returningAlias} FROM ${tableRef} WHERE ${keyColumn} = `,
-            ``,
+            ` LIMIT 1`,
           ]),
           rlKey
         )
         .returnsRow(this.#rowSpec())
         .build()
 
-      const row = await readFirstRow<RateLimitRawRow>(tx.query<RateLimitRawRow>(selectPlan))
+      const row = await tx.query<RateLimitRawRow>(selectPlan).first()
       if (!row) {
         throw new RuntimeException(`Failed to read upserted rate limit key "${rlKey}"`)
       }
@@ -606,7 +596,7 @@ export class PrismaLimiterStore implements LimiterStoreContract {
         createTemplateStrings([
           `SELECT ${selectCols} FROM ${tableRef} WHERE ${keyColumn} = `,
           ` AND (${expireColumn} > `,
-          ` OR ${expireColumn} IS NULL)`,
+          ` OR ${expireColumn} IS NULL) LIMIT 1`,
         ]),
         rlKey,
         now
@@ -614,7 +604,7 @@ export class PrismaLimiterStore implements LimiterStoreContract {
       .returnsRow(this.#rowSpec())
       .build()
 
-    return readFirstRow<RateLimitRawRow>(this.#db.query<RateLimitRawRow>(plan))
+    return this.#db.query<RateLimitRawRow>(plan).first()
   }
 
   /**
